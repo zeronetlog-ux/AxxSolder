@@ -58,6 +58,7 @@ typedef struct {
     float max_power_watt;
     float USB_PD_power_limit;     /* heater budget (contract minus the station) */
     float USB_PD_contract_power;  /* what the source granted, for the UI       */
+    float heater_power_w;         /* actual heater power from V, I and duty    */
 } sensor_values_struct;
 /* Global variable, defined in main.c */
 extern volatile sensor_values_struct sensor_values;

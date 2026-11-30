@@ -57,11 +57,10 @@ void handle_detect(void){
 
 /* Function to set heating values depending on detected handle */
 void handle_apply_settings(void){
-	uint16_t usb_limit = sensor_values.USB_PD_power_limit;
-    uint16_t WATT;
-
-	uint16_t profile_limit = (uint16_t)tip_profiles_get_power_limit(attached_handle);
 	uint16_t handle_max;
+	float    limit;
+	float    profile_limit;
+	float    usb_limit;
 
 	switch (attached_handle) {
     case NT115:   handle_max = NT115_MAX_POWER;   break;
@@ -71,10 +70,40 @@ void handle_apply_settings(void){
     default:      handle_max = No_name_MAX_POWER; break;
 	}
 
-	WATT = (profile_limit != 0) ? profile_limit : handle_max;
-	/* max_power_watt = min(usb_limit, handle_max, WATT) */
-	uint16_t min_ab = (usb_limit < handle_max) ? usb_limit : handle_max;
-	sensor_values.max_power_watt = (min_ab < WATT) ? min_ab : WATT;
+	/* Start at the handle's own ceiling (T210 is the 65 W one) and lower it
+	 * for a tip profile that asks for less and for the USB-PD contract. */
+	limit = (float)handle_max;
+
+	profile_limit = tip_profiles_get_power_limit(attached_handle);
+	if ((profile_limit > 0.0f) && (profile_limit < limit)) {
+		limit = profile_limit;
+	}
+
+	/* Non-PD supply (barrel jack, battery, fixed 20 V brick): the user caps
+     * the input current, which is how those supplies are actually rated. The
+     * limit follows the measured bus voltage, so 4 A gives 80 W at 20 V and
+     * less when the rail sags. One watt is reserved for the station itself. */
+    if ((power_source != POWER_USB) && (flash_values.input_current_limit > 0.0f)) {
+        float dc_limit = sensor_values.bus_voltage * flash_values.input_current_limit - 1.0f;
+
+        if (dc_limit < 0.0f) {
+            dc_limit = 0.0f;
+        }
+        if (dc_limit < limit) {
+            limit = dc_limit;
+        }
+    }
+
+    /* On the barrel jack there is no PD contract and USB_PD_power_limit keeps
+	 * its FLT_MAX sentinel - compare as floats instead of casting the sentinel
+	 * to an integer (that conversion is out of range and undefined). A zero
+	 * budget is real (a contract too small for the tip) and must stay zero. */
+	usb_limit = sensor_values.USB_PD_power_limit;
+	if ((usb_limit >= 0.0f) && (usb_limit < limit)) {
+		limit = usb_limit;
+	}
+
+	sensor_values.max_power_watt = limit;
 
 	/* Apply PID from active tip profile */
 	tip_profiles_apply_pid(attached_handle, &TPID);

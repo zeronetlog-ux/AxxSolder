@@ -41,6 +41,7 @@ enum {
     MI_ENCODER_STEP       = 15,
     MI_HEAT_AT_STARTUP    = 16,
     MI_PD_AUTO_MAX        = 17,
+    MI_INPUT_CURRENT      = 18,
 
     /* ── Presets (100–199) ─────────────────────────────────────────── */
     MI_PRESET_TEMP_1      = 100,
@@ -122,6 +123,7 @@ static const MI_Entry mi_table[] = {
     { MI_ENCODER_STEP,       37,         "Enc. step"            },
     { MI_HEAT_AT_STARTUP,    38,         "Heat at startup"      },
     { MI_PD_AUTO_MAX,        40,         "PD auto max mode"     },
+    { MI_INPUT_CURRENT,      44,         "Input current [A]"    },
     /* Presets */
     { MI_PRESET_TEMP_1,      6,          "Preset Temp 1 °C"     },
     { MI_PRESET_TEMP_2,      7,          "Preset Temp 2 °C"     },
@@ -160,7 +162,7 @@ static const MI_Entry mi_table[] = {
 
 /**
  * @brief Returns the Flash_values field index (fi) for an MI_ identifier.
- * @return 0–36 for data items, MI_NO_FLASH for system actions / unknown IDs.
+ * @return 0–44 for data items, MI_NO_FLASH for system actions / unknown IDs.
  */
 static uint8_t mi_to_fi(uint16_t mi) {
     for (uint8_t i = 0; i < MI_TABLE_COUNT; i++) {
@@ -201,7 +203,8 @@ static const uint16_t GRP_MODE[] = {
     MI_STANDBY_TIME, MI_SLEEP_TIME, MI_GPIO4_ON_AT_RUN, MI_MOMENTARY_STAND,
     MI_I_MEASUREMENT, MI_SERIAL_DEBUG, MI_START_PREV_TEMP, MI_THREE_BUTTON_MODE,
     MI_DETECT_NT115, MI_DELTA_T_DETECT, MI_PROFILE_ON_TIP_CHG,
-    MI_CHANGE_ENC_DIR, MI_ENCODER_STEP, MI_HEAT_AT_STARTUP, MI_PD_AUTO_MAX
+    MI_CHANGE_ENC_DIR, MI_ENCODER_STEP, MI_HEAT_AT_STARTUP, MI_PD_AUTO_MAX,
+    MI_INPUT_CURRENT
 };
 
 /* Presets */
@@ -486,6 +489,11 @@ void normalize_param(uint16_t index) {
         // --- Temp offset: integer
         case MI_TEMP_OFFSET:
             *p = roundf(*p);
+            break;
+
+        // --- Non-PD input current limit: 0..10 A
+        case MI_INPUT_CURRENT:
+            *p = fmodf(roundf(fmodf(fabsf(*p), 11.0f)), 11.0f);
             break;
 
         // --- Temperature parameters: 0..MAX_SELECTABLE_TEMPERATURE

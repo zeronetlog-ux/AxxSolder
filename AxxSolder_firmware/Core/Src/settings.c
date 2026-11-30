@@ -52,7 +52,8 @@ Flash_values default_flash_values = {
     .pd_auto_max                   = 0,  /* USB-PD: show the mode chooser   */
     .graph_timebase                = 1,  /* 1 s/div */
     .preset_temp_3                 = 280,
-    .preset_temp_4                 = 380
+    .preset_temp_4                 = 380,
+    .input_current_limit           = 0    /* off: use the handle/profile limit */
 };
 
 /* ------------------------------------------------------------------ */
@@ -63,13 +64,17 @@ void settings_init(void){
 	// Check if user data in flash is valid, if not - write default parameters
 	if(!STORAGE_SETTINGS_DRIVER->verify(SETTINGS_PAGE, sizeof(Flash_values))){
 		/* Records from older firmware are shorter by the fields appended
-		 * since: no preset 3/4 (2 floats) or no graph time base either
-		 * (3 floats). Keep the user's values and append defaults. */
-		const uint16_t prev_no_presets = (uint16_t)(sizeof(Flash_values) - 2 * sizeof(float));
-		const uint16_t prev_no_graph   = (uint16_t)(sizeof(Flash_values) - 3 * sizeof(float));
+		 * since: no input current limit (1 float), no preset 3/4 or timebase;
+		 * keep the user's values and append defaults. */
+		const uint16_t prev_full       = (uint16_t)(sizeof(Flash_values) - 1 * sizeof(float));
+		const uint16_t prev_no_presets = (uint16_t)(sizeof(Flash_values) - 3 * sizeof(float));
+        const uint16_t prev_no_graph   = (uint16_t)(sizeof(Flash_values) - 4 * sizeof(float));
 		uint16_t       old_size        = 0;
 
-		if(STORAGE_SETTINGS_DRIVER->verify(SETTINGS_PAGE, prev_no_presets)){
+		if(STORAGE_SETTINGS_DRIVER->verify(SETTINGS_PAGE, prev_full)){
+            old_size = prev_full;
+        }
+        else if(STORAGE_SETTINGS_DRIVER->verify(SETTINGS_PAGE, prev_no_presets)){
 			old_size = prev_no_presets;
 		}
 		else if(STORAGE_SETTINGS_DRIVER->verify(SETTINGS_PAGE, prev_no_graph)){

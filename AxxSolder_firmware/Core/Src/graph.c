@@ -112,7 +112,11 @@ static uint16_t graph_power_axis_max(void)
     if (flash_values.power_unit != 0) {
         return 100;
     }
-    watts = (int)sensor_values.max_power_watt;
+    /* Scale to the negotiated contract, not to the heater limit: a 100 W
+     * contract keeps the axis at 100 W even when the handle/profile caps the
+     * tip at 65 W, so the unused headroom stays visible; a 45 W contract
+     * scales the axis to 45 W. */
+    watts = (int)display_app_supply_power_w();
     if (watts < 5) {
         watts = 5;
     }

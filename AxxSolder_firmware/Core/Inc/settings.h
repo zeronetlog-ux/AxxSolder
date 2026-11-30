@@ -61,6 +61,8 @@ typedef struct {
                                * {0.5, 1, 2, 5, 10} seconds per division */
     float preset_temp_3;
     float preset_temp_4;
+    float input_current_limit; /* non-PD supply: input current cap in amps,
+                                * 0 = no limit (barrel jack / battery)     */
 } Flash_values;
 
 /* The single live copy of user settings. Read directly from anywhere

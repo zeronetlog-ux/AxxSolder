@@ -120,6 +120,19 @@ power (`PD 30W`); the margin is internal. `PD?R` next to the input voltage means
 the station runs on the controller's NVM contract because the capability list
 could not be read.
 
+The graph power axis and the gauge scale use the negotiated contract, not the
+heater limit: a 100 W contract keeps the scale at 100 W even when a T210 handle
+or a tip profile caps the tip at 65 W, so the unused headroom stays visible,
+while selecting a 45 W mode scales the graph to 45 W. The heater budget is the
+smaller of the handle/profile limit and the granted contract minus the station
+margin; the granted contract itself remains visible next to the input voltage.
+The `Pwr` readout is the measured heater power, derived from the measured
+current, so a 20 V/4 A supply reads about 80 W instead of pretending the tip
+gets the whole 130 W budget; the full scale (contract, or `Vin x I - 1 W` on a
+non-PD input) is shown by the graph axis and the gauge scale. On a non-PD input
+set `Input current [A]` to the supply rating and the full scale becomes
+`Vin x I - 1 W` (80 W for 20 V/4 A).
+
 ## Building and flashing from the command line
 `AxxSolder_firmware/tools/build.sh` finds the arm-none-eabi toolchain by itself
 (`ARM_TOOLCHAIN_BIN`, `PATH`, STM32CubeCLT, the compiler bundled with
@@ -372,6 +385,7 @@ To access the user settings the user holds down the encoder button at start-up o
 |MODE|Enc. step|Changes amount of steps per encoder tick|1,2,5,10|2|
 |MODE|Heat at startup|If enabled AxxSolder starts to heat at startup|YES/NO|NO|
 |MODE|PD auto max mode|Skip the USB-PD mode chooser and run on the most powerful mode the supply advertises. Hold the encoder while powering up to show the chooser anyway|YES/NO|NO|
+|MODE|Input current [A]|Non-PD supply current limit (0 = off). The heater budget becomes Vin x I - 1 W, so a 20 V/4 A brick gives 80 W|0...10 A|0|
 |SYSTEM|-Load Default-|Load default parameters|N/A|N/A|
 |SYSTEM|-Save and Reboot-|Exit and Save|N/A|N/A|
 |SYSTEM|-Exit no Save-|Exit without Save|N/A|N/A|
@@ -451,7 +465,7 @@ The green curve shows the amplified voltage between GREEN and RED wire in the JB
 The blue pulse indicates the wait time of 0.5 ms and the magenta pulse is where the ADC is sampled.
 ![Oscilloscope_image_PWM](./photos/temperature_measurement.png)
 # Current measurement
-The current is sampled four times per second by a 30 us current pulse through the heater. This is done both to check if there is a functioning tip in the handle (otherwise the display shows "---" at current temp) and to be able to calculate the power drawn by the heater. By knowing how much the heater draws in ampere the actual power can be calculated by knowing the bus voltage and pulse duty cycle. to measure the current the gate to the MOSFET is turned on, 10 us later the voltage over the current shunt is sampled by the ADC and the result is converted. This is shown the image below.
+The current is sampled four times per second by a 30 us current pulse through the heater. This is done both to check if there is a functioning tip in the handle (otherwise the display shows "---" at current temp) and to set the PWM duty so the power drawn by the heater matches the limit. With the MOSFET fully on, the measured current is `V_bus / R_tip`; the average power at a duty of `d` is `V_bus * I * d`, so the firmware computes the duty from the measured current instead of assuming one fixed cartridge resistance. This keeps the real power on target for C115, C210 and C245 tips (their resistances differ) and as the tip heats up. When "I measurement" is disabled the firmware falls back to the fixed conversion factor. To measure the current the gate to the MOSFET is turned on, 10 us later the voltage over the current shunt is sampled by the ADC and the result is converted. This is shown the image below.
 ![Oscilloscope_image_PWM](./photos/current_measurement.png)
 # Disclaimer
 AxxSolder is an open source project and has absolutely no warranty, or guarantees on functionality or reliability! The authors of this project accept absolutely no liability for any harm or loss resulting from its use. That said, have fun. :)

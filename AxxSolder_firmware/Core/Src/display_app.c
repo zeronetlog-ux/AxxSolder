@@ -156,6 +156,21 @@ static void format_number_left(float input, char* buffer) {
     buffer[num_digits + padding_spaces] = '\0';
 }
 
+/* Full scale of the power displays: the USB-PD contract that is actually in
+ * force (100 W or 45 W, whichever the user selected), falling back to the
+ * heater budget on the barrel jack. Deliberately not sensor_values.
+ * max_power_watt: that is the heater limit, which can stay below the contract
+ * (T210, tip profile), and the gap between the two is what the graph shows. */
+uint16_t display_app_supply_power_w(void)
+{
+    int power_w = (int)(sensor_values.USB_PD_contract_power + 0.5f);
+
+    if ((power_w <= 0) || (power_w >= 1000)) {
+        power_w = (int)(sensor_values.max_power_watt + 0.5f);
+    }
+    return (uint16_t)power_w;
+}
+
 /* Function to update the standby and sleep timer countdown */
 /* ------------------------------------------------------------------ */
 /* Graph view update                                                  */
@@ -180,18 +195,6 @@ void display_app_graph_invalidate(void)
     graph_readout_valid = 0;
 }
 
-/* Supply power budget: the USB-PD contract when present, otherwise the
- * configured DC budget. Used by the Pwr readout and the gauge scale. */
-static int supply_power_w(void)
-{
-    int power_w = (int)(sensor_values.USB_PD_contract_power + 0.5f);
-
-    if ((power_w <= 0) || (power_w >= 1000)) {
-        power_w = (int)(sensor_values.max_power_watt + 0.5f);
-    }
-    return power_w;
-}
-
 /* Cartridge / supply / MCU pane (replaces JBC's Time/Energy table). */
 static void build_graph_info(char info[4][20])
 {
@@ -201,8 +204,11 @@ static void build_graph_info(char info[4][20])
                    (int)sensor_values.bus_voltage,
                    (int)(sensor_values.bus_voltage * 10) % 10);
 
-    /* What the source granted over USB-PD (or the supply budget on DC). */
-    (void)snprintf(info[2], sizeof(info[2]), "%dW", supply_power_w());
+    /* Measured heater power. The full scale (the PD contract, or the DC
+     * Vin x I budget) is the graph axis / gauge scale, so this row stays a
+     * single number - a "80/130W" value does not fit next to the label. */
+    (void)snprintf(info[2], sizeof(info[2]), "%dW",
+                   (int)(sensor_values.heater_power_w + 0.5f));
 }
 
 static void update_graph_display(void)
@@ -506,10 +512,13 @@ static void alt_update_display(void)
         memcpy(graph_readout.info, info, sizeof(info));
     }
 
-    /* Power gauge: scale in watts from the supply budget. */
+    /* Power gauge: the arc is scaled to the supply capability, the needle
+     * shows the measured heater power. A 100 W contract with a 65 W handle
+     * limit therefore reads 65 of 100, and a source that cannot deliver the
+     * budget (20 V/4 A) moves the needle only as far as it really goes. */
     {
-        int max_w = supply_power_w();
-        int current_w;
+        int max_w = display_app_supply_power_w();
+        int current_w = (int)(sensor_values.heater_power_w + 0.5f);
 
         if (max_w < 1) {
             max_w = 1;
@@ -517,7 +526,6 @@ static void alt_update_display(void)
         if (max_w > 999) {
             max_w = 999;
         }
-        current_w = (int)(sensor_values.requested_power_filtered * (float)max_w / PID_MAX_OUTPUT + 0.5f);
         if (current_w < 0) {
             current_w = 0;
         }
@@ -773,7 +781,7 @@ static void update_display(void) {
         update_standby_sleep_display();
     }
     float filtered_power_percent = sensor_values.requested_power_filtered / PID_MAX_OUTPUT;
-    float filtered_power_watt    = sensor_values.max_power_watt * filtered_power_percent;
+    float filtered_power_watt    = sensor_values.heater_power_w;
     uint16_t bar_top = 0;
 
     if ((flash_values.screen_rotation == 0) || (flash_values.screen_rotation == 2)) {
@@ -1392,15 +1400,15 @@ void display_app_tick(void){
 				static uint8_t graph_decim = 0;
 
 				if (++graph_decim >= graph_timebase_decim()) {
-					/* Store the actual heater power in 0.1 W (the graph axis is
-					 * in watts): requested PID output scaled by the budget. */
-					float max_w = sensor_values.max_power_watt;
+					/* Store the measured heater power in 0.1 W (the graph axis
+					 * is in watts), clamped to the axis scale. */
+					float max_w = (float)display_app_supply_power_w();
 					float graf_power;
 
 					if (max_w < 1.0f) {
 						max_w = 1.0f;
 					}
-					graf_power = sensor_values.requested_power * (max_w * 10.0f / PID_MAX_OUTPUT);
+					graf_power = sensor_values.heater_power_w * 10.0f;
 
 					if (graf_power > max_w * 10.0f) {
 						graf_power = max_w * 10.0f;

@@ -111,7 +111,7 @@ matches the settings menu order:
 `detect_nt115`, `power_limit_T245`, `power_limit_T210`, `power_limit_NT115`,
 `power_limit_No_name`, `display_graph`, `delta_t_detection`, `standby_delay`,
 `show_profile_on_tip_change`, `change_enc_dir`, `encoder_step_idx`,
-`heat_at_startup`, `pd_profile`, `pd_auto_max`.
+`heat_at_startup`, `pd_profile`, `pd_auto_max`, `input_current_limit`.
 
 `pd_profile` is the USB-PD voltage the station prefers at start-up: `-1` picks
 the most powerful mode the source offers, any other value (e.g. `15`) prefers
@@ -122,6 +122,12 @@ and current it advertises for each of its PDOs.
 `pd_auto_max` (`1` = on) skips that list: the station reads the offers and
 negotiates the most powerful one right away, so it starts without waiting for a
 button. Holding the encoder while powering up shows the list for that boot.
+
+`input_current_limit` caps the input current in amps for a non-PD supply
+(barrel jack, battery, fixed 20 V brick); `0` disables it. The heater budget is
+`Vin x limit - 1 W`, so a 20 V/4 A brick gives 80 W and the cap follows the
+measured bus voltage if the rail sags. It is ignored while a USB-PD contract is
+in force.
 
 ---
 

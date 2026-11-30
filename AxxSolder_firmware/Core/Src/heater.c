@@ -27,14 +27,54 @@ void heater_off(void){
 	heater_set_duty(0);
 }
 
-/* Update the duty cycle of timer controlling the heater PWM */
+/* Update the duty cycle of timer controlling the heater PWM.
+ *
+ * The heater current is sampled through the 5 mOhm shunt on every measurement
+ * pulse, with the MOSFET fully on, so it is V_bus / R_tip. Deriving the duty
+ * from that reading keeps the real power on target for every cartridge (C115,
+ * C210 and C245 differ in resistance) and as the tip heats up. The fixed
+ * factor in the fallback only matches one particular resistance, which made a
+ * higher-resistance tip (e.g. C210) deliver well below its wattage limit. */
 void heater_update_pwm(void){
-	if (sensor_values.bus_voltage <= 0.0f) return;
-	float current = (sensor_values.max_power_watt*POWER_CONVERSION_FACTOR) / sensor_values.bus_voltage;
-	float duty_cycle = sensor_values.requested_power * current;
+	if (sensor_values.bus_voltage <= 0.0f) {
+		sensor_values.heater_power_w = 0.0f;
+		return;
+	}
 
-	duty_cycle = clamp(duty_cycle, 0, PID_MAX_OUTPUT);
+	float i_on = sensor_values.heater_current;
+	float duty_cycle;
+
+	if ((flash_values.current_measurement == 1) && (i_on > 0.05f)) {
+		/* P = V_bus * I_on * duty, so the duty that delivers the requested
+		 * share of max_power_watt is max_power_watt * (requested / full) /
+		 * (V_bus * I_on). requested_power and PID_MAX_OUTPUT share the same
+		 * 0..500 scale as the timer period. */
+		duty_cycle = (sensor_values.max_power_watt * sensor_values.requested_power) /
+		             (sensor_values.bus_voltage * i_on);
+	}
+	else {
+		/* No usable current reading (measurement disabled or no tip): keep
+		 * the original fixed-resistance mapping. */
+		float current = (sensor_values.max_power_watt * POWER_CONVERSION_FACTOR) /
+		                sensor_values.bus_voltage;
+		duty_cycle = sensor_values.requested_power * current;
+	}
+
+	duty_cycle = clamp(duty_cycle, 0.0f, PID_MAX_OUTPUT);
 	heater_set_duty(duty_cycle);
+
+	/* What the tip actually gets: the measured on-state current times the
+	 * clamped duty. This is the value shown on the graph - with a weak supply
+	 * (say 20 V/4 A) the duty can sit at 100 % while the real power stays at
+	 * 80 W, instead of the 130 W the requested budget would suggest. */
+	if ((flash_values.current_measurement == 1) && (i_on > 0.05f)) {
+		sensor_values.heater_power_w = sensor_values.bus_voltage * i_on *
+		                              (duty_cycle / PID_MAX_OUTPUT);
+	}
+	else {
+		sensor_values.heater_power_w = sensor_values.max_power_watt *
+		                              (sensor_values.requested_power / PID_MAX_OUTPUT);
+	}
 }
 
 /* Begin a one-shot current measurement: set FIXED_MEASURE_DUTY,

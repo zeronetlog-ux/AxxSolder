@@ -63,6 +63,7 @@ static const SettingsFileField field_table[] = {
     F(graph_timebase,                0.0f,    4.0f),  /* 0.5/1/2/5/10 s/div   */
     F(preset_temp_3,                 0.0f,   MAX_SELECTABLE_TEMPERATURE),
     F(preset_temp_4,                 0.0f,   MAX_SELECTABLE_TEMPERATURE),
+    F(input_current_limit,           0.0f,   10.0f),  /* non-PD supply, amps */
 };
 
 #define FIELD_COUNT (sizeof(field_table) / sizeof(field_table[0]))
