@@ -87,10 +87,12 @@ void display_app_graph_invalidate(void);
  * (deg C or deg F per flash_values.deg_celsius). */
 float convert_temperature(float temperature);
 
-/* Full scale for the power graph/gauge: the USB-PD contract currently in
- * force (so selecting 45 W scales the graph to 45 W), or the heater budget on
- * the barrel jack. Deliberately separate from sensor_values.max_power_watt,
- * which is the heater limit. */
+/* Full scale for the power graph/gauge and the Pwr row: what the supply was
+ * limited to - the USB-PD contract currently in force (so selecting 45 W
+ * scales the graph to 45 W), or Vin x I when a non-PD input current cap is
+ * configured - falling back to the heater budget when there is no supply
+ * limit. Deliberately separate from sensor_values.max_power_watt on a limited
+ * supply: that is the heater limit after the internal margins. */
 uint16_t display_app_supply_power_w(void);
 
 #endif /* DISPLAY_APP_H */

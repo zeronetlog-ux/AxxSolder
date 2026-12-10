@@ -156,19 +156,41 @@ static void format_number_left(float input, char* buffer) {
     buffer[num_digits + padding_spaces] = '\0';
 }
 
-/* Full scale of the power displays: the USB-PD contract that is actually in
- * force (100 W or 45 W, whichever the user selected), falling back to the
- * heater budget on the barrel jack. Deliberately not sensor_values.
- * max_power_watt: that is the heater limit, which can stay below the contract
- * (T210, tip profile), and the gap between the two is what the graph shows. */
+/* Power the supply was limited to, if it has one: the granted USB-PD
+ * contract, or (on a non-PD input) the measured bus voltage times the
+ * configured input current cap. Returns false when no supply limit is in
+ * force - the caller then falls back to the heater budget / measured power. */
+static bool supply_limit_w(uint16_t *watts)
+{
+    if ((power_source == POWER_USB) &&
+        (sensor_values.USB_PD_contract_power > 0.0f) &&
+        (sensor_values.USB_PD_contract_power < 1000.0f)) {
+        *watts = (uint16_t)(sensor_values.USB_PD_contract_power + 0.5f);
+        return true;
+    }
+
+    if ((power_source != POWER_USB) && (flash_values.input_current_limit > 0.0f)) {
+        *watts = (uint16_t)(sensor_values.bus_voltage * flash_values.input_current_limit + 0.5f);
+        return true;
+    }
+
+    return false;
+}
+
+/* Full scale of the power displays: what the supply was limited to (the
+ * USB-PD contract, or Vin x I on a barrel jack with an input current cap),
+ * falling back to the heater budget when the supply advertises no limit.
+ * Deliberately not sensor_values.max_power_watt on a limited supply: that is
+ * the heater limit after the internal margins, and the gap between the two is
+ * what the graph/gauge shows. */
 uint16_t display_app_supply_power_w(void)
 {
-    int power_w = (int)(sensor_values.USB_PD_contract_power + 0.5f);
+    uint16_t watts;
 
-    if ((power_w <= 0) || (power_w >= 1000)) {
-        power_w = (int)(sensor_values.max_power_watt + 0.5f);
+    if (supply_limit_w(&watts)) {
+        return watts;
     }
-    return (uint16_t)power_w;
+    return (uint16_t)(sensor_values.max_power_watt + 0.5f);
 }
 
 /* Function to update the standby and sleep timer countdown */
@@ -204,11 +226,20 @@ static void build_graph_info(char info[4][20])
                    (int)sensor_values.bus_voltage,
                    (int)(sensor_values.bus_voltage * 10) % 10);
 
-    /* Measured heater power. The full scale (the PD contract, or the DC
-     * Vin x I budget) is the graph axis / gauge scale, so this row stays a
-     * single number - a "80/130W" value does not fit next to the label. */
-    (void)snprintf(info[2], sizeof(info[2]), "%dW",
-                   (int)(sensor_values.heater_power_w + 0.5f));
+    /* Pwr: what the supply was limited to, not the instantaneous heater
+     * power - the graph/gauge already shows the latter. USB-PD -> the granted
+     * contract; non-PD with an input current cap -> Vin x I; with no supply
+     * limit at all -> the measured power, as before. */
+    {
+        uint16_t limit_w;
+
+        if (supply_limit_w(&limit_w)) {
+            (void)snprintf(info[2], sizeof(info[2]), "%dW", (int)limit_w);
+        } else {
+            (void)snprintf(info[2], sizeof(info[2]), "%dW",
+                           (int)(sensor_values.heater_power_w + 0.5f));
+        }
+    }
 }
 
 static void update_graph_display(void)

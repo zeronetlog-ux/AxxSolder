@@ -122,18 +122,22 @@ resource and at 20 V/5 A where the heater would otherwise sit on the last
 are internal. `PD?R` next to the input voltage means the station runs on the
 controller's NVM contract because the capability list could not be read.
 
-The graph power axis and the gauge scale use the negotiated contract, not the
-heater limit: a 100 W contract keeps the scale at 100 W even when a T210 handle
-or a tip profile caps the tip at 65 W, so the unused headroom stays visible,
-while selecting a 45 W mode scales the graph to 45 W. The heater budget is the
-smaller of the handle/profile limit and the granted contract minus the station
-margin; the granted contract itself remains visible next to the input voltage.
-The `Pwr` readout is the measured heater power, derived from the measured
-current, so a 20 V/4 A supply reads about 77 W instead of pretending the tip
-gets the whole 130 W budget; the full scale (contract, or `Vin x I` minus 1 W
-and the 3 % headroom on a non-PD input) is shown by the graph axis and the
-gauge scale. On a non-PD input set `Input current [A]` to the supply rating and
-the full scale becomes `Vin x I - 1 W - 3 %` (77 W for 20 V/4 A).
+The graph power axis and the gauge scale use what the supply was limited to,
+not the heater limit: a 100 W contract keeps the scale at 100 W even when a
+T210 handle or a tip profile caps the tip at 65 W, so the unused headroom stays
+visible, while selecting a 45 W mode scales the graph to 45 W. On a non-PD
+input with `Input current [A]` set, the scale is `Vin x I` (80 W for 20 V/4 A).
+The heater itself stays below that: the budget is the smaller of the
+handle/profile limit and the supply limit minus 1 W for the station and the
+3 % headroom.
+
+The `Pwr` readout shows that same supply limit, not the instantaneous heater
+power (the graph and gauge show the latter): the granted PD contract, or
+`Vin x I` on a supply with an input current cap. With no supply limit
+configured it falls back to the measured heater power, derived from the
+measured current. So a 20 V/5 A PD source reads `Pwr 100W` and the graph never
+leaves the negotiated contract, while a 20 V/4 A barrel-jack supply reads
+`Pwr 80W` even when the tip only gets about 77 W.
 
 ## Building and flashing from the command line
 `AxxSolder_firmware/tools/build.sh` finds the arm-none-eabi toolchain by itself
