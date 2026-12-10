@@ -14,7 +14,13 @@
  * 5 V contract ~14 W of tip power is already most of 3 A and the logic comes on
  * top. Subtracting a fixed power keeps the headroom in the right proportion:
  * 1 W is ~50 mA at 20 V (a 30 W contract gives the tip 29 W) and 200 mA at 5 V,
- * where input current, not power, is the scarce resource. */
+ * where input current, not power, is the scarce resource.
+ *
+ * On top of that the budget keeps SUPPLY_POWER_MARGIN of the contract free.
+ * Since the heater duty is now derived from the measured current it delivers
+ * the budget exactly, so without the percentage a 100 W/5 A port would be run
+ * at 4.95 A + the station's own draw and its overcurrent protection would
+ * trip on the last few tens of milliamps. */
 #define STATION_AUX_POWER_W 1.0f
 
 /* Where the supply profiles come from.
@@ -125,7 +131,7 @@ static void apply_contract(const STUSB_GEN1S_RDO_REG_STATUS_RegTypeDef *rdo,
 	sensors_get_bus_voltage();
 
 	float contract_w = sensor_values.bus_voltage * (rdo->b.OperatingCurrent * 0.01f);
-	float heater_w   = contract_w - STATION_AUX_POWER_W;
+	float heater_w   = contract_w * (1.0f - SUPPLY_POWER_MARGIN) - STATION_AUX_POWER_W;
 
 	if(heater_w < 0.0f){
 		heater_w = 0.0f;

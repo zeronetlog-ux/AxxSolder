@@ -74,6 +74,13 @@ extern volatile sensor_values_struct sensor_values;
 #define PID_UPDATE_INTERVAL 25
 #define PID_ADD_I_MIN_ERROR 75
 
+/* Headroom kept below a supply's advertised limit. Used both for the USB-PD
+ * contract and for the non-PD input-current cap: source overcurrent
+ * protection tolerances, cable drop and the shunt/ADC accuracy all eat into
+ * the last few percent. Without it the heater sits exactly on the contract
+ * (measured-current duty control) and a 5 A port trips at 5.0 A. */
+#define SUPPLY_POWER_MARGIN 0.03f
+
 extern uint32_t previous_measure_current_update;
 extern uint32_t interval_measure_current;
 

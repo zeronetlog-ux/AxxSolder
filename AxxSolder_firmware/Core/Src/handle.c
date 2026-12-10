@@ -82,9 +82,11 @@ void handle_apply_settings(void){
 	/* Non-PD supply (barrel jack, battery, fixed 20 V brick): the user caps
      * the input current, which is how those supplies are actually rated. The
      * limit follows the measured bus voltage, so 4 A gives 80 W at 20 V and
-     * less when the rail sags. One watt is reserved for the station itself. */
+     * less when the rail sags. One watt is reserved for the station itself,
+     * plus the same percentage headroom used for the PD contract. */
     if ((power_source != POWER_USB) && (flash_values.input_current_limit > 0.0f)) {
-        float dc_limit = sensor_values.bus_voltage * flash_values.input_current_limit - 1.0f;
+        float dc_limit = sensor_values.bus_voltage * flash_values.input_current_limit *
+                         (1.0f - SUPPLY_POWER_MARGIN) - 1.0f;
 
         if (dc_limit < 0.0f) {
             dc_limit = 0.0f;

@@ -6,7 +6,13 @@ extern TIM_HandleTypeDef htim1;
 extern ADC_HandleTypeDef hadc2;
 
 #define POWER_CONVERSION_FACTOR  0.123f
-#define FIXED_MEASURE_DUTY       (PID_MAX_OUTPUT / 2)   /* short pulse for current sense */
+/* 30 us on the 500-count, 20 kHz PWM period. The shunt amplifier output has an
+ * RC rise of a few microseconds (see photos/current_measurement.png), so the
+ * ADC must not sample right after the gate goes high: a reading taken on the
+ * ramp is low, and the duty derived from it would overdrive the heater. The
+ * trigger is therefore 18 us in, leaving 12 us before the pulse ends. */
+#define FIXED_MEASURE_DUTY       300u
+#define MEASURE_TRIGGER_DUTY     180u
 
 /* RAW ADC from current measurement */
 uint16_t adc2_dma_buffer[2]; // [0] = channel 2, [1] = channel 10
@@ -79,10 +85,14 @@ void heater_update_pwm(void){
 
 /* Begin a one-shot current measurement: set FIXED_MEASURE_DUTY,
  * force timer update so the new duty takes effect immediately, then
- * arm the measurement flags. Caller is responsible for rate-limiting
- * and for ensuring the thermocouple sample is idle. */
+ * arm the measurement flags. The CH1 compare is moved to
+ * MEASURE_TRIGGER_DUTY so the ADC is started after the shunt
+ * amplifier has settled, not on its rising edge.
+ * Caller is responsible for rate-limiting and for ensuring the
+ * thermocouple sample is idle. */
 void heater_start_current_measurement(void) {
 	heater_set_duty(FIXED_MEASURE_DUTY);
+	__HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1, MEASURE_TRIGGER_DUTY);
 	// Force the timer to update immediately so that the new value takes effect immediately
 	htim1.Instance->EGR |= TIM_EGR_UG;  // Apply duty cycle immediately
 

@@ -112,13 +112,15 @@ runtime PDO still needs its NVM programmed - the firmware cannot change what the
 chip negotiated before it started.
 
 ### Power limit and display
-The heater budget is the granted contract minus about 1 W for the station itself
-(MCU, display, gate driver) - the port sees the heater plus that supply, so the
-margin keeps the draw inside the contract, which matters most at 5 V where the
-input current is the scarce resource. The info line shows the granted contract
-power (`PD 30W`); the margin is internal. `PD?R` next to the input voltage means
-the station runs on the controller's NVM contract because the capability list
-could not be read.
+The heater budget is the granted contract minus 1 W for the station itself
+(MCU, display, gate driver) and minus a 3 % headroom for the source's
+overcurrent protection tolerance, cable drop and the shunt/ADC accuracy - the
+port sees the heater plus that supply, so the margin keeps the draw inside the
+contract, which matters most at 5 V where the input current is the scarce
+resource and at 20 V/5 A where the heater would otherwise sit on the last
+50 mA. The info line shows the granted contract power (`PD 30W`); the margins
+are internal. `PD?R` next to the input voltage means the station runs on the
+controller's NVM contract because the capability list could not be read.
 
 The graph power axis and the gauge scale use the negotiated contract, not the
 heater limit: a 100 W contract keeps the scale at 100 W even when a T210 handle
@@ -127,11 +129,11 @@ while selecting a 45 W mode scales the graph to 45 W. The heater budget is the
 smaller of the handle/profile limit and the granted contract minus the station
 margin; the granted contract itself remains visible next to the input voltage.
 The `Pwr` readout is the measured heater power, derived from the measured
-current, so a 20 V/4 A supply reads about 80 W instead of pretending the tip
-gets the whole 130 W budget; the full scale (contract, or `Vin x I - 1 W` on a
-non-PD input) is shown by the graph axis and the gauge scale. On a non-PD input
-set `Input current [A]` to the supply rating and the full scale becomes
-`Vin x I - 1 W` (80 W for 20 V/4 A).
+current, so a 20 V/4 A supply reads about 77 W instead of pretending the tip
+gets the whole 130 W budget; the full scale (contract, or `Vin x I` minus 1 W
+and the 3 % headroom on a non-PD input) is shown by the graph axis and the
+gauge scale. On a non-PD input set `Input current [A]` to the supply rating and
+the full scale becomes `Vin x I - 1 W - 3 %` (77 W for 20 V/4 A).
 
 ## Building and flashing from the command line
 `AxxSolder_firmware/tools/build.sh` finds the arm-none-eabi toolchain by itself
@@ -465,7 +467,7 @@ The green curve shows the amplified voltage between GREEN and RED wire in the JB
 The blue pulse indicates the wait time of 0.5 ms and the magenta pulse is where the ADC is sampled.
 ![Oscilloscope_image_PWM](./photos/temperature_measurement.png)
 # Current measurement
-The current is sampled four times per second by a 30 us current pulse through the heater. This is done both to check if there is a functioning tip in the handle (otherwise the display shows "---" at current temp) and to set the PWM duty so the power drawn by the heater matches the limit. With the MOSFET fully on, the measured current is `V_bus / R_tip`; the average power at a duty of `d` is `V_bus * I * d`, so the firmware computes the duty from the measured current instead of assuming one fixed cartridge resistance. This keeps the real power on target for C115, C210 and C245 tips (their resistances differ) and as the tip heats up. When "I measurement" is disabled the firmware falls back to the fixed conversion factor. To measure the current the gate to the MOSFET is turned on, 10 us later the voltage over the current shunt is sampled by the ADC and the result is converted. This is shown the image below.
+The current is sampled four times per second by a 30 us current pulse through the heater. This is done both to check if there is a functioning tip in the handle (otherwise the display shows "---" at current temp) and to set the PWM duty so the power drawn by the heater matches the limit. With the MOSFET fully on, the measured current is `V_bus / R_tip`; the average power at a duty of `d` is `V_bus * I * d`, so the firmware computes the duty from the measured current instead of assuming one fixed cartridge resistance. This keeps the real power on target for C115, C210 and C245 tips (their resistances differ) and as the tip heats up. The shunt amplifier output has an RC rise of a few microseconds, so the ADC is started 18 us into the pulse, after the reading has settled: sampling on the ramp would make the current look low and the duty - and the real power - proportionally too high. When "I measurement" is disabled the firmware falls back to the fixed conversion factor. This is shown the image below.
 ![Oscilloscope_image_PWM](./photos/current_measurement.png)
 # Disclaimer
 AxxSolder is an open source project and has absolutely no warranty, or guarantees on functionality or reliability! The authors of this project accept absolutely no liability for any harm or loss resulting from its use. That said, have fun. :)
